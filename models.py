@@ -31,9 +31,8 @@ class Motoboy(Base):
     # Data e hora do cadastro, preenchida pelo próprio banco.
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    # ---- NOVO: código de 6 dígitos enviado por e-mail ----
+    # ---- Código de 6 dígitos enviado por e-mail (confirmar e-mail E redefinir senha) ----
     # Guardamos só o HASH do código, nunca o código em si.
-    # "| None" significa que a coluna pode ficar vazia (NULL).
     codigo_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     # Até quando o código vale.
     codigo_expira_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
@@ -42,8 +41,12 @@ class Motoboy(Base):
     # Quantas vezes errou o código atual.
     codigo_tentativas: Mapped[int] = mapped_column(Integer, default=0)
 
-    # ---- NOVO: proteção contra quem tenta adivinhar a senha ----
+    # ---- Proteção contra quem tenta adivinhar a senha ----
     # Quantas senhas erradas seguidas.
     login_falhas: Mapped[int] = mapped_column(Integer, default=0)
     # Se preenchido, o login fica bloqueado até essa data e hora.
     bloqueado_ate: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+    # ---- NOVO: quando a senha foi redefinida pela última vez ----
+    # Tokens (logins) criados ANTES dessa data deixam de valer.
+    senha_alterada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

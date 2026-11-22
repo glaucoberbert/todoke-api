@@ -20,27 +20,14 @@ if not BREVO_API_KEY or not EMAIL_REMETENTE:
 URL_BREVO = "https://api.brevo.com/v3/smtp/email"
 
 
-def enviar_codigo(destino: str, nome: str, codigo: str) -> bool:
-    # Envia o código de confirmação. Devolve True se o Brevo aceitou, False se deu erro.
-    minutos = int(VALIDADE_CODIGO.total_seconds() // 60)
-    # html.escape: o nome vem do usuário, então "desarmamos" qualquer HTML dentro dele.
-    nome_html = html.escape(nome)
-
+def _enviar(destino: str, nome: str, assunto: str, html_corpo: str, texto: str) -> bool:
+    # Faz o envio de verdade. Devolve True se o Brevo aceitou, False se deu erro.
     corpo = {
         "sender": {"name": "Todoke", "email": EMAIL_REMETENTE},
         "to": [{"email": destino, "name": nome}],
-        "subject": "Seu código de confirmação do Todoke",
-        "htmlContent": (
-            f"<p>Olá, {nome_html}!</p>"
-            "<p>Seu código de confirmação é:</p>"
-            f'<p style="font-size:32px;font-weight:bold;letter-spacing:6px">{codigo}</p>'
-            f"<p>Ele vale por {minutos} minutos. "
-            "Se você não criou uma conta no Todoke, ignore este e-mail.</p>"
-        ),
-        "textContent": (
-            f"Olá, {nome}! Seu código de confirmação do Todoke é {codigo}. "
-            f"Ele vale por {minutos} minutos. Se você não criou uma conta, ignore este e-mail."
-        ),
+        "subject": assunto,
+        "htmlContent": html_corpo,
+        "textContent": texto,
     }
     try:
         resposta = httpx.post(
@@ -56,3 +43,42 @@ def enviar_codigo(destino: str, nome: str, codigo: str) -> bool:
     except httpx.HTTPError:
         log.exception("Erro de rede ao falar com o Brevo")
     return False
+
+
+def _minutos() -> int:
+    return int(VALIDADE_CODIGO.total_seconds() // 60)
+
+
+def enviar_codigo(destino: str, nome: str, codigo: str) -> bool:
+    # E-mail do código de CONFIRMAÇÃO de cadastro.
+    # html.escape: o nome vem do usuário, então "desarmamos" qualquer HTML dentro dele.
+    nome_html = html.escape(nome)
+    return _enviar(
+        destino,
+        nome,
+        "Seu código de confirmação do Todoke",
+        f"<p>Olá, {nome_html}!</p>"
+        "<p>Seu código de confirmação é:</p>"
+        f'<p style="font-size:32px;font-weight:bold;letter-spacing:6px">{codigo}</p>'
+        f"<p>Ele vale por {_minutos()} minutos. "
+        "Se você não criou uma conta no Todoke, ignore este e-mail.</p>",
+        f"Olá, {nome}! Seu código de confirmação do Todoke é {codigo}. "
+        f"Ele vale por {_minutos()} minutos. Se você não criou uma conta, ignore este e-mail.",
+    )
+
+
+def enviar_codigo_redefinicao(destino: str, nome: str, codigo: str) -> bool:
+    # NOVO: e-mail do código para REDEFINIR a senha.
+    nome_html = html.escape(nome)
+    return _enviar(
+        destino,
+        nome,
+        "Código para redefinir sua senha do Todoke",
+        f"<p>Olá, {nome_html}!</p>"
+        "<p>Recebemos um pedido para redefinir a senha da sua conta. Seu código é:</p>"
+        f'<p style="font-size:32px;font-weight:bold;letter-spacing:6px">{codigo}</p>'
+        f"<p>Ele vale por {_minutos()} minutos. "
+        "Se não foi você, ignore este e-mail: sua senha continua a mesma.</p>",
+        f"Olá, {nome}! Seu código para redefinir a senha do Todoke é {codigo}. "
+        f"Ele vale por {_minutos()} minutos. Se não foi você, ignore este e-mail.",
+    )

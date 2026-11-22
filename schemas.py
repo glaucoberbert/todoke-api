@@ -35,22 +35,29 @@ class MotoboySaida(BaseModel):
     email_confirmado: bool
 
 
-# NOVO: resposta do cadastro = dados do motoboy + aviso se o e-mail com o código saiu.
+# Resposta do cadastro = dados do motoboy + aviso se o e-mail com o código saiu.
 class CadastroSaida(MotoboySaida):
     codigo_enviado: bool = True
 
 
-# NOVO: entrada de "confirmar e-mail".
+# Entrada de "confirmar e-mail".
 class ConfirmarEmailEntrada(BaseModel):
     email: EmailStr
     codigo: str = Field(pattern=r"^\d{6}$")  # exatamente 6 dígitos
 
 
-# NOVO: entrada de "reenviar código".
+# Entrada de "reenviar código" (também usada em "esqueci minha senha").
 class ReenviarCodigoEntrada(BaseModel):
     email: EmailStr
 
 
-# NOVO: resposta simples com uma mensagem.
+# NOVO: entrada de "redefinir senha": e-mail + código recebido + senha nova.
+class RedefinirSenhaEntrada(BaseModel):
+    email: EmailStr
+    codigo: str = Field(pattern=r"^\d{6}$")
+    nova_senha: str = Field(min_length=8, max_length=128)
+
+
+# Resposta simples com uma mensagem.
 class MensagemSaida(BaseModel):
     mensagem: str

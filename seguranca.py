@@ -72,7 +72,7 @@ def motoboy_atual(
     db: Session = Depends(get_db),
 ) -> Motoboy:
     # Usada nas rotas protegidas: "Depends(motoboy_atual)" devolve o motoboy logado
-    # ou responde 401 se o token estiver ausente, inválido ou vencido.
+    # ou responde 401 se o token estiver ausente, inválido, vencido ou anterior a uma troca de senha.
     erro = HTTPException(
         status_code=401,
         detail="Não autenticado",
@@ -84,9 +84,14 @@ def motoboy_atual(
         # decode confere a assinatura e a validade (exp) automaticamente.
         dados = jwt.decode(credenciais.credentials, SECRET_KEY, algorithms=[ALGORITMO])
         motoboy_id = int(dados["sub"])
+        criado_em = int(dados["iat"])  # NOVO: quando o token foi criado (em segundos)
     except (jwt.PyJWTError, KeyError, ValueError):
         raise erro
     motoboy = db.get(Motoboy, motoboy_id)  # busca o motoboy pelo id
     if motoboy is None:  # token válido, mas a conta foi apagada
+        raise erro
+    # NOVO: se a senha foi redefinida DEPOIS que este token foi criado, o token não vale mais.
+    # (comparamos em segundos inteiros; no mesmo segundo da troca, o token novo passa)
+    if motoboy.senha_alterada_em and criado_em < int(motoboy.senha_alterada_em.timestamp()):
         raise erro
     return motoboy
