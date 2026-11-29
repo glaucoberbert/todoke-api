@@ -85,6 +85,7 @@ def cadastrar(dados: CadastroEntrada, db: Session = Depends(get_db)):
         nome=dados.nome.strip(),
         email=email,
         senha_hash=gerar_hash(dados.senha),
+        tipo=dados.tipo,  # NOVO: "motoboy" ou "empresa", escolhido no cadastro
     )
     db.add(motoboy)
     try:

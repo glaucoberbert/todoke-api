@@ -50,3 +50,8 @@ class Motoboy(Base):
     # ---- NOVO: quando a senha foi redefinida pela última vez ----
     # Tokens (logins) criados ANTES dessa data deixam de valer.
     senha_alterada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+    # ---- NOVO: tipo da conta ----
+    # "motoboy" (padrão) ou "empresa". O app usa isso para abrir a interface certa.
+    # server_default: contas que já existiam passam a valer como "motoboy" automaticamente.
+    tipo: Mapped[str] = mapped_column(String(10), default="motoboy", server_default="motoboy")

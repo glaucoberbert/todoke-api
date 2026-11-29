@@ -13,6 +13,7 @@ from database import Base, engine, get_db
 from models import Motoboy  # importar aqui faz o SQLAlchemy "conhecer" a tabela
 from rotas_auth import router as router_auth  # rotas de cadastro/login
 from rotas_dados import router as router_dados  # rotas dos dados de cada motoboy
+from rotas_lotes import router as router_lotes  # NOVO: lista de motoboys da empresa e lotes de pedidos
 
 log = logging.getLogger(__name__)
 
@@ -22,11 +23,21 @@ log = logging.getLogger(__name__)
 async def ciclo_de_vida(app: FastAPI):
     # Cria no banco as tabelas que ainda não existem (as que já existem são mantidas).
     Base.metadata.create_all(bind=engine)
+
+    # NOVO: o create_all NÃO acrescenta colunas novas em tabelas que já existem.
+    # Por isso este comando acrescenta a coluna "tipo" na tabela "motoboys" já criada.
+    # "IF NOT EXISTS" = se a coluna já estiver lá, não faz nada (pode rodar toda vez que o servidor ligar).
+    # Quem já tinha conta fica como "motoboy".
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as conexao:
+            conexao.execute(text(
+                "ALTER TABLE motoboys ADD COLUMN IF NOT EXISTS tipo VARCHAR(10) NOT NULL DEFAULT 'motoboy'"
+            ))
     yield
 
 
 # Cria o aplicativo e liga o código de inicialização acima.
-app = FastAPI(title="Todoke API", version="0.6.0", lifespan=ciclo_de_vida)
+app = FastAPI(title="Todoke API", version="0.7.0", lifespan=ciclo_de_vida)
 
 # NOVO: CORS. O navegador só deixa uma página falar com OUTRO endereço se esse endereço
 # disser que permite. Aqui o servidor diz: "aceito pedidos vindos do site do Todoke".
@@ -41,6 +52,7 @@ app.add_middleware(
 
 app.include_router(router_auth)
 app.include_router(router_dados)
+app.include_router(router_lotes)  # NOVO
 
 
 @app.get("/")

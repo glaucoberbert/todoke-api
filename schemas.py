@@ -2,6 +2,7 @@
 # O FastAPI usa estas classes para validar o que chega e filtrar o que sai.
 
 from datetime import datetime
+from typing import Literal  # NOVO: para aceitar só valores exatos (empresa ou motoboy)
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -10,6 +11,8 @@ class CadastroEntrada(BaseModel):
     nome: str = Field(min_length=2, max_length=100)
     email: EmailStr                                    # confere o formato do e-mail
     senha: str = Field(min_length=8, max_length=128)   # mínimo 8 caracteres
+    # NOVO: tipo da conta. Se o app antigo não mandar nada, vale "motoboy".
+    tipo: Literal["motoboy", "empresa"] = "motoboy"
 
 
 class LoginEntrada(BaseModel):
@@ -33,6 +36,7 @@ class MotoboySaida(BaseModel):
     nome: str
     email: str
     email_confirmado: bool
+    tipo: str  # NOVO: "motoboy" ou "empresa" (o app escolhe a interface por aqui)
 
 
 # Resposta do cadastro = dados do motoboy + aviso se o e-mail com o código saiu.
