@@ -14,6 +14,7 @@ from models import Motoboy  # importar aqui faz o SQLAlchemy "conhecer" a tabela
 from rotas_auth import router as router_auth  # rotas de cadastro/login
 from rotas_dados import router as router_dados  # rotas dos dados de cada motoboy
 from rotas_lotes import router as router_lotes  # NOVO: lista de motoboys da empresa e lotes de pedidos
+from rotas_push import router as router_push  # NOVO: avisos no celular (notificação push)
 
 log = logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ async def ciclo_de_vida(app: FastAPI):
 
 
 # Cria o aplicativo e liga o código de inicialização acima.
-app = FastAPI(title="Todoke API", version="0.7.0", lifespan=ciclo_de_vida)
+app = FastAPI(title="Todoke API", version="0.8.0", lifespan=ciclo_de_vida)
 
 # NOVO: CORS. O navegador só deixa uma página falar com OUTRO endereço se esse endereço
 # disser que permite. Aqui o servidor diz: "aceito pedidos vindos do site do Todoke".
@@ -53,6 +54,7 @@ app.add_middleware(
 app.include_router(router_auth)
 app.include_router(router_dados)
 app.include_router(router_lotes)  # NOVO
+app.include_router(router_push)  # NOVO: as tabelas dos avisos entram no create_all porque o rotas_push importa o models_push
 
 
 @app.get("/")

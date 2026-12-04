@@ -14,3 +14,5 @@ pyjwt
 email-validator
 # httpx: faz chamadas HTTPS a outros serviços (usamos para falar com a API do Brevo)
 httpx
+# pywebpush: manda as notificações (push) para o celular, mesmo com o app fechado
+pywebpush

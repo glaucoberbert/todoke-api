@@ -8,11 +8,12 @@ import json
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+import push  # NOVO: manda os avisos no celular da empresa
 from database import get_db
 from models import Motoboy
 from models_lotes import ContatoEmpresa, Lote
@@ -174,6 +175,9 @@ def enviar_lote(
         d["n"] = numero            # número do pedido dentro do lote (o motoboy usa para marcar entregue)
         d["entregue"] = False
         d["entregue_em"] = None
+        # NOVO: valor e gorjeta também são SEMPRE do motoboy: o que a empresa mandar aqui é ignorado.
+        d.pop("valor_centavos", None)
+        d.pop("gorjeta_centavos", None)
         pedidos.append(d)
 
     if len(json.dumps(pedidos, separators=(",", ":"))) > LIMITE_BYTES:
@@ -230,6 +234,7 @@ def marcar_entregue(
     lote_id: Annotated[int, Path(ge=1)],
     n: Annotated[int, Path(ge=1)],
     entrada: EntregueEntrada,
+    tarefas: BackgroundTasks,   # NOVO: serviço "depois da resposta" (o aviso sai sem atrasar o toque do motoboy)
     motoboy: Motoboy = Depends(motoboy_logado),
     db: Session = Depends(get_db),
 ):
@@ -245,16 +250,41 @@ def marcar_entregue(
     # quando a gente dá um valor NOVO para a coluna (mexer por dentro não é percebido).
     novos = [dict(p) for p in lote.pedidos]
     achou = False
+    virou_entregue = False   # NOVO: este toque MUDOU o pedido de "não entregue" para "entregue"? (só aí avisa a empresa)
+    nome_cliente = ""
     for p in novos:
         if p.get("n") == n:
+            virou_entregue = entrada.entregue and not p.get("entregue")
+            nome_cliente = (p.get("name") or "").strip()
+            # A hora da entrega só é gravada na PASSAGEM de "não entregue" para "entregue".
+            # Assim, editar a gorjeta depois não muda a hora em que a entrega foi feita.
+            if entrada.entregue and not p.get("entregue"):
+                p["entregue_em"] = datetime.now(timezone.utc).isoformat()
+            elif not entrada.entregue:
+                p["entregue_em"] = None
             p["entregue"] = entrada.entregue
-            p["entregue_em"] = datetime.now(timezone.utc).isoformat() if entrada.entregue else None
+            # NOVO: valor e gorjeta (em centavos). Se o app não mandou (None), mantém o que já estava.
+            if entrada.valor_centavos is not None:
+                p["valor_centavos"] = entrada.valor_centavos
+            if entrada.gorjeta_centavos is not None:
+                p["gorjeta_centavos"] = entrada.gorjeta_centavos
             achou = True
     if not achou:
         db.rollback()
         raise HTTPException(status_code=404, detail="Pedido não encontrado no lote")
 
     lote.pedidos = novos
+    empresa_id = lote.empresa_id   # guardado antes do commit, para usar no aviso
     db.commit()
     db.refresh(lote)
+
+    # NOVO: AVISOS NO CELULAR DA EMPRESA (funcionam com o app fechado). Dois tipos:
+    #   1) a cada entrega:   "Pedido de Maria entregue · Faltam 2 entregas"
+    #   2) na ÚLTIMA entrega: "Glauco está voltando" (substitui o aviso comum, para não apitar duas vezes)
+    # Só avisa quando o pedido PASSOU a entregue (tocar de novo no que já estava entregue não apita).
+    if virou_entregue:
+        faltam = sum(1 for p in novos if not p.get("entregue"))
+        titulo, corpo, tag = push.montar_aviso(motoboy.nome, nome_cliente, faltam, len(novos), lote_id, n)
+        tarefas.add_task(push.enviar_para_usuario, empresa_id, titulo, corpo, tag)
+
     return _saidas(db, [lote])[0]

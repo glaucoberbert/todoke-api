@@ -57,3 +57,8 @@ class LoteSaida(BaseModel):
 
 class EntregueEntrada(BaseModel):
     entregue: bool  # True = marcou como entregue; False = desfez
+    # NOVO: valor da entrega e gorjeta, em CENTAVOS (número inteiro: R$ 7,00 = 700).
+    # Guardar dinheiro em centavos inteiros evita erro de arredondamento (nunca usamos número com vírgula).
+    # São opcionais: um app antigo que não manda esses campos continua funcionando (o servidor não mexe no que já tem).
+    valor_centavos: int | None = Field(default=None, ge=0, le=100_000_00)    # até R$ 100.000,00
+    gorjeta_centavos: int | None = Field(default=None, ge=0, le=100_000_00)
