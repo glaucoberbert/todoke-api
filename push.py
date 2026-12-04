@@ -6,6 +6,7 @@
 import base64
 import json
 import logging
+import os
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -18,8 +19,9 @@ from models_push import ChaveServidor, PushInscricao
 
 log = logging.getLogger(__name__)
 
-# O serviço de push pede um "contato" de quem envia. Pode ser um endereço https do projeto.
-CONTATO_VAPID = "https://glaucoberbert.github.io/leitor-de-pedidos/"
+# O serviço de push pede um "contato" de quem envia. O formato mais aceito por todas as versões da
+# biblioteca é "mailto:". Pode ser trocado criando a variável VAPID_CONTATO no Render (sem mexer no código).
+CONTATO_VAPID = os.environ.get("VAPID_CONTATO") or "mailto:glaucoberbert@users.noreply.github.com"
 NOME_CHAVE = "vapid_privada_pem"   # nome da linha, na tabela chaves_servidor
 VALIDADE_SEGUNDOS = 1800           # se o celular estiver sem sinal, o aviso espera até 30 min (depois já é velho)
 
@@ -103,6 +105,11 @@ def _enviar_um(info: dict, texto: str, pem: str) -> None:
                 vapid_claims={"sub": CONTATO_VAPID}, ttl=VALIDADE_SEGUNDOS)
 
 
+def _descrever(erro: Exception) -> str:
+    # Frase curta do erro (tipo + mensagem) para aparecer na tela do app e nos logs do Render.
+    return f"{type(erro).__name__}: {erro}"[:400]
+
+
 def _status_do_erro(erro: Exception):
     # O número que o serviço de push devolveu (404/410 = esse celular não existe mais).
     resposta = getattr(erro, "response", None)
@@ -112,8 +119,9 @@ def _status_do_erro(erro: Exception):
 def enviar_para_usuario(usuario_id: int, titulo: str, corpo: str, tag: str = "motogiro") -> dict:
     # Manda o aviso para TODOS os celulares inscritos nessa conta.
     # Roda em segundo plano (BackgroundTasks), por isso abre a própria sessão do banco.
-    # Devolve {"total", "enviados", "removidos", "falhas"} (o botão de teste mostra isso na tela).
-    resultado = {"total": 0, "enviados": 0, "removidos": 0, "falhas": 0}
+    # Devolve {"total", "enviados", "removidos", "falhas", "erro"} (o botão de teste mostra isso na tela).
+    # "erro" = o motivo da última falha (vazio se tudo deu certo).
+    resultado = {"total": 0, "enviados": 0, "removidos": 0, "falhas": 0, "erro": ""}
     db = SessionLocal()
     try:
         inscricoes = db.scalars(select(PushInscricao).where(PushInscricao.usuario_id == usuario_id)).all()
@@ -137,11 +145,13 @@ def enviar_para_usuario(usuario_id: int, titulo: str, corpo: str, tag: str = "mo
                     resultado["removidos"] += 1
                 else:
                     resultado["falhas"] += 1
-                    log.warning("Falha ao enviar aviso (usuario %s): %s", usuario_id, erro)
+                    resultado["erro"] = _descrever(erro)
+                    log.warning("Falha ao enviar aviso (usuario %s): %s", usuario_id, resultado["erro"])
         db.commit()
-    except Exception:  # noqa: BLE001
+    except Exception as erro:  # noqa: BLE001
         log.exception("Erro inesperado ao enviar avisos")
         resultado["falhas"] += 1
+        resultado["erro"] = _descrever(erro)
     finally:
         db.close()
     return resultado
