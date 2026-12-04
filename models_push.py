@@ -28,6 +28,18 @@ class PushInscricao(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class FcmToken(Base):
+    # Um TOKEN = um celular com o APP Android do MotoGiro instalado (aviso nativo, pelo Firebase/FCM).
+    # É o "endereço de entrega" do app: o Google guarda a ligação com o celular e o servidor só precisa do token.
+    __tablename__ = "fcm_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("motoboys.id", ondelete="CASCADE"), index=True)
+    # Único: o mesmo celular não aparece duas vezes (se entrar em outra conta, só troca o dono).
+    token: Mapped[str] = mapped_column(Text, unique=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ChaveServidor(Base):
     # Guarda as chaves do SERVIDOR (VAPID): a "identidade" que prova ao serviço de push que o aviso
     # vem do nosso servidor. É criada sozinha na primeira vez e fica no banco (o disco do Render

@@ -16,3 +16,5 @@ email-validator
 httpx
 # pywebpush: manda as notificações (push) para o celular, mesmo com o app fechado
 pywebpush
+# firebase-admin: manda os avisos nativos (FCM) para o app Android, com canal e som próprios
+firebase-admin
