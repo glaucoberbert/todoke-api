@@ -13,7 +13,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-import push  # NOVO: manda os avisos no celular da empresa
+import dias  # NOVO (dia da empresa): garante que o lote caia dentro de um dia aberto
+import push  # manda os avisos no celular da empresa
 from database import get_db
 from models import Motoboy
 from models_lotes import ContatoEmpresa, Lote
@@ -182,6 +183,11 @@ def enviar_lote(
 
     if len(json.dumps(pedidos, separators=(",", ":"))) > LIMITE_BYTES:
         raise HTTPException(status_code=413, detail="Lote grande demais")
+
+    # NOVO (dia da empresa): todo lote precisa cair dentro de um dia aberto, senão some do relatório.
+    # O app já pergunta "Deseja abrir o dia agora?" antes de enviar; isto aqui é só a rede de segurança
+    # (ex.: um celular com a versão antiga do app guardada): se não houver dia aberto, abre sozinho.
+    dias.garantir_dia_aberto(db, empresa.id)
 
     lote = Lote(empresa_id=empresa.id, motoboy_id=entrada.motoboy_id, pedidos=pedidos)
     db.add(lote)
