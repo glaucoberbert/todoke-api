@@ -25,12 +25,20 @@ from schemas_lotes import (
     EntregueEntrada,
     LoteEntrada,
     LoteSaida,
+    VoltandoEntrada,
 )
 from seguranca import motoboy_atual
 
 router = APIRouter(tags=["Empresa e lotes"])
 
 LIMITE_BYTES = 200_000  # tamanho máximo de um lote (protege o banco)
+
+# NOVO: lotes que JÁ receberam o aviso "está voltando" e ainda não "des-zeraram".
+# Serve para o aviso sair UMA vez só ao zerar (mesmo que o app reenvie, ou duas marcações cheguem juntas).
+# A marca some quando o motoboy desmarca uma entrega ou quando chega uma entrega com corridas ainda faltando;
+# aí, ao zerar de novo, o aviso pode sair outra vez. Fica na memória: se o Render reiniciar, ela zera
+# (no pior caso o aviso sai uma vez a mais, nunca deixa de sair).
+_fim_avisado: set[int] = set()
 
 
 # ---------- quem pode fazer o quê ----------
@@ -256,6 +264,8 @@ def marcar_entregue(
     # quando a gente dá um valor NOVO para a coluna (mexer por dentro não é percebido).
     novos = [dict(p) for p in lote.pedidos]
     achou = False
+    if not entrada.entregue:
+        _fim_avisado.discard(lote_id)   # NOVO: desmarcou = a contagem subiu, o próximo "zerou" pode avisar de novo
     virou_entregue = False   # NOVO: este toque MUDOU o pedido de "não entregue" para "entregue"? (só aí avisa a empresa)
     nome_cliente = ""
     for p in novos:
@@ -289,8 +299,43 @@ def marcar_entregue(
     #   2) na ÚLTIMA entrega: "Glauco está voltando" (substitui o aviso comum, para não apitar duas vezes)
     # Só avisa quando o pedido PASSOU a entregue (tocar de novo no que já estava entregue não apita).
     if virou_entregue:
-        faltam = sum(1 for p in novos if not p.get("entregue"))
-        titulo, corpo, tag = push.montar_aviso(motoboy.nome, nome_cliente, faltam, len(novos), lote_id, n)
-        tarefas.add_task(push.enviar_para_usuario, empresa_id, titulo, corpo, tag)
+        # O número que vale é o da TELA do motoboy (todas as corridas da rota, de qualquer lote ou manuais).
+        # Antes só se contava dentro do lote: o último pedido de UM lote já soltava o "voltando",
+        # mesmo com corridas de outros lotes ainda por entregar. Sem o número da tela (app antigo), conta o lote.
+        faltam = entrada.faltam_tela if entrada.faltam_tela is not None else sum(1 for p in novos if not p.get("entregue"))
+        total = entrada.total_tela or len(novos)
+        if faltam > 0:
+            _fim_avisado.discard(lote_id)
+            enviar = True
+        else:
+            enviar = lote_id not in _fim_avisado   # zerou: avisa só se ainda não avisou
+            _fim_avisado.add(lote_id)
+        if enviar:
+            titulo, corpo, tag = push.montar_aviso(motoboy.nome, nome_cliente, faltam, total, lote_id, n)
+            tarefas.add_task(push.enviar_para_usuario, empresa_id, titulo, corpo, tag)
 
     return _saidas(db, [lote])[0]
+
+
+@router.post("/lotes/{lote_id}/voltando", status_code=204)
+def avisar_voltando(
+    lote_id: Annotated[int, Path(ge=1)],
+    entrada: VoltandoEntrada,
+    tarefas: BackgroundTasks,
+    motoboy: Motoboy = Depends(motoboy_logado),
+    db: Session = Depends(get_db),
+):
+    # NOVO: a rota do motoboy zerou SEM uma entrega nova (ex.: a última corrida que faltava foi cancelada/removida).
+    # O app chama aqui para a empresa saber que o motoboy está voltando. Mesma trava de "avisar uma vez só".
+    lote = db.scalar(select(Lote).where(Lote.id == lote_id, Lote.motoboy_id == motoboy.id))
+    if lote is None:
+        raise HTTPException(status_code=404, detail="Lote não encontrado")
+    if lote_id in _fim_avisado:
+        return Response(status_code=204)
+    _fim_avisado.add(lote_id)
+    primeiro_nome = ((motoboy.nome or "").split() or ["O motoboy"])[0]
+    tarefas.add_task(
+        push.enviar_para_usuario, lote.empresa_id,
+        f"🏍️ {primeiro_nome} está voltando", "Todas as corridas da rota foram resolvidas.", f"lote-{lote_id}-fim",
+    )
+    return Response(status_code=204)
