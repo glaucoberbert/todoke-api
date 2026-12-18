@@ -35,12 +35,19 @@ class PedidoEntrada(BaseModel):
     addr: str = Field(default="", max_length=200)       # "Rua X, 123"
     semEnd: bool = False                                # "essa entrega vai sem endereço?"
     link: str = Field(default="", max_length=300)       # NOVO: link do mapa (Google Maps etc.), só http/https
+    tel: str = Field(default="", max_length=30)         # NOVO: telefone do cliente (só números e sinais de telefone)
     pay: dict[str, Any] = Field(default_factory=dict)   # pagamento: forma, valor, troco
     refri: list[str] = Field(default_factory=list, max_length=10)
     obs: list[str] = Field(default_factory=list, max_length=20)
     talher: bool | None = None                          # a empresa marca se vai talher
     ordem: int = Field(default=0, ge=0, le=999)         # prioridade de entrega (1ª, 2ª...)
 
+
+    @field_validator("tel")
+    @classmethod
+    def _tel_limpo(cls, v: str) -> str:
+        # Fica só com dígitos e os sinais de telefone ( ) + - . e espaço. O resto (letras, <, aspas...) some.
+        return "".join(c for c in (v or "") if c.isdigit() or c in "()+-. ").strip()
 
     @field_validator("link")
     @classmethod

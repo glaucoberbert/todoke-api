@@ -53,6 +53,7 @@ Regras:
 - Bebidas: uma linha para cada bebida (refrigerante, suco, água), com a quantidade na frente. NÃO escreva as comidas.
 - Pagamento: use o VALOR TOTAL que o cliente vai pagar (com taxa de entrega). Escreva a forma: "Dinheiro R$ X" (com "troco para Y" se tiver), "Cartão R$ X", "Pix R$ X", ou só "Pago" se já foi pago online.
 - Se não souber a forma de pagamento, escreva só "R$ X".
+- Se o cupom trouxer o telefone do cliente (logo abaixo do nome), escreva-o numa linha só, só com o número, ex.: (32) 99999-9999. Nunca o telefone da loja.
 - Se o cupom tiver "Cobrar do cliente" (ou "Valor a cobrar"), esse é o valor a receber; se for R$ 0,00, escreva só "Pago".
 - "Pagamento realizado", "Online", "Já pago online" ou "NÃO COBRAR NA ENTREGA" = escreva só "Pago".
 - Ignore cashback, taxa de serviço, descontos, cidade e CEP.
@@ -60,7 +61,7 @@ Regras:
 - Se houver "Entrega prevista" ou "Previsão" (ex.: 16:05 - 16:15), inclua na linha Obs: "Entregar até 16:15" (o horário final).
 - Complemento, ponto de referência e observação importante para a ENTREGA (ex.: "apto 302", "interfone quebrado"; mas NÃO "sem cebola"): última linha, começando com "Obs: ".
 - Se a foto tiver MAIS DE UM pedido, separe cada pedido com uma linha contendo só ---
-- Não escreva telefone, CNPJ, CPF, número do pedido, data, nome da loja nem nada além disso.
+- Não escreva CNPJ, CPF, número do pedido, data, nome da loja nem nada além disso.
 - Não invente: se não conseguir ler um dado, deixe de fora.
 - Se não for um cupom de pedido, responda só: NADA"""
 
